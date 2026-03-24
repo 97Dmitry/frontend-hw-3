@@ -1,40 +1,34 @@
-import { FormEvent, KeyboardEvent, useRef } from "react";
+import { FormEvent, KeyboardEvent, useRef, useState } from "react";
 
 export interface InputAreaProps {
-  value: string;
-  isSending?: boolean;
-  onChange: (value: string) => void;
+  isLoading: boolean;
   onSend: (value: string) => void;
-  onStop: () => void;
 }
 
-export const InputArea = ({
-  value,
-  isSending,
-  onChange,
-  onSend,
-  onStop
-}: InputAreaProps) => {
+export const InputArea = ({ isLoading, onSend }: InputAreaProps) => {
+  const [value, setValue] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = value.trim();
-    if (!trimmed) return;
+    if (!trimmed || isLoading) return;
     onSend(trimmed);
+    setValue("");
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       const trimmed = value.trim();
-      if (!trimmed) return;
+      if (!trimmed || isLoading) return;
       onSend(trimmed);
+      setValue("");
     }
   };
 
   const handleChange = (next: string) => {
-    onChange(next);
+    setValue(next);
     const el = textareaRef.current;
     if (el) {
       el.style.height = "0px";
@@ -44,7 +38,7 @@ export const InputArea = ({
     }
   };
 
-  const isSendDisabled = !value.trim();
+  const isSendDisabled = !value.trim() || isLoading;
 
   return (
     <form className="input-area" onSubmit={handleSubmit}>
@@ -52,6 +46,7 @@ export const InputArea = ({
         type="button"
         className="input-area__icon-button"
         aria-label="Прикрепить изображение"
+        disabled={isLoading}
       >
         📎
       </button>
@@ -63,16 +58,9 @@ export const InputArea = ({
         value={value}
         onKeyDown={handleKeyDown}
         onChange={(event) => handleChange(event.target.value)}
+        disabled={isLoading}
       />
       <div className="input-area__actions">
-        <button
-          type="button"
-          className="input-area__secondary"
-          onClick={onStop}
-          disabled={!isSending}
-        >
-          Стоп
-        </button>
         <button
           type="submit"
           className="input-area__primary"

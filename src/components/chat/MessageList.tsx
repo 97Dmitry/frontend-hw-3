@@ -1,15 +1,15 @@
-import type { ChatMessage } from "../../types";
+import type { Message as ChatMessage } from "../../types/message";
 import { Message } from "./Message";
 import { TypingIndicator } from "./TypingIndicator";
 
 export interface MessageListProps {
   messages: ChatMessage[];
-  isAssistantTyping?: boolean;
+  isLoading: boolean;
 }
 
 export const MessageList = ({
   messages,
-  isAssistantTyping
+  isLoading
 }: MessageListProps) => {
   return (
     <div className="message-list">
@@ -17,12 +17,12 @@ export const MessageList = ({
         <Message
           key={message.id}
           message={message}
-          variant={message.author}
+          variant={message.role}
         />
       ))}
-      {isAssistantTyping && (
+      {isLoading && (
         <div className="message-list__typing">
-          <TypingIndicator isVisible />
+          <TypingIndicator isVisible={isLoading} />
         </div>
       )}
     </div>

@@ -1,31 +1,88 @@
-import type { Chat, ChatMessage, ChatSettings } from "../../types";
+import type { Chat, ChatSettings } from "../../types";
+import type { Message } from "../../types/message";
 import { MessageList } from "./MessageList";
 import { InputArea } from "./InputArea";
 import { EmptyState } from "./EmptyState";
 import { SettingsPanel } from "../settings/SettingsPanel";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface ChatWindowProps {
   chat: Chat;
-  messages: ChatMessage[];
+  initialMessages: Message[];
   settings: ChatSettings;
-  isAssistantTyping?: boolean;
-  onSendMessage: (text: string) => void;
 }
 
 export const ChatWindow = ({
   chat,
-  messages,
-  settings,
-  isAssistantTyping,
-  onSendMessage
+  initialMessages,
+  settings
 }: ChatWindowProps) => {
-  const [inputValue, setInputValue] = useState("");
+  const [messages, setMessages] = useState<Message[]>(initialMessages);
+  const [isLoading, setIsLoading] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setMessages(initialMessages);
+    setIsLoading(false);
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+  }, [chat.id, initialMessages]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, []);
+
+  const mockReplies = [
+    "Отличный вопрос. Могу предложить следующий шаг: разложить задачу на небольшие компоненты и проверить каждый отдельно.",
+    "Принял. Для начала стоит проверить типы и поток данных между `InputArea`, `ChatWindow` и `MessageList`.",
+    "Сделано. Если нужно, могу сразу добавить следующий этап: обработку ошибок и реальный API-вызов."
+  ];
+
+  const formatTime = () =>
+    new Date().toLocaleTimeString("ru-RU", {
+      hour: "2-digit",
+      minute: "2-digit"
+    });
 
   const handleSend = (text: string) => {
-    onSendMessage(text);
-    setInputValue("");
+    const trimmed = text.trim();
+    if (!trimmed || isLoading) return;
+
+    const userMessage: Message = {
+      id: `user-${Date.now()}`,
+      role: "user",
+      content: trimmed,
+      timestamp: formatTime()
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    setIsLoading(true);
+
+    const delay = 1000 + Math.floor(Math.random() * 1000);
+    timeoutRef.current = setTimeout(() => {
+      const assistantMessage: Message = {
+        id: `assistant-${Date.now()}`,
+        role: "assistant",
+        content: mockReplies[Math.floor(Math.random() * mockReplies.length)],
+        timestamp: formatTime()
+      };
+
+      setMessages((prev) => [...prev, assistantMessage]);
+      setIsLoading(false);
+      timeoutRef.current = null;
+    }, delay);
   };
 
   return (
@@ -50,21 +107,13 @@ export const ChatWindow = ({
         {messages.length === 0 ? (
           <EmptyState />
         ) : (
-          <MessageList
-            messages={messages}
-            isAssistantTyping={isAssistantTyping}
-          />
+          <MessageList messages={messages} isLoading={isLoading} />
         )}
+        <div ref={messagesEndRef} />
       </div>
 
       <div className="chat-window__footer">
-        <InputArea
-          value={inputValue}
-          onChange={setInputValue}
-          onSend={handleSend}
-          onStop={() => undefined}
-          isSending={false}
-        />
+        <InputArea onSend={handleSend} isLoading={isLoading} />
       </div>
 
       <SettingsPanel

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { AppLayout } from "./components/layout/AppLayout";
 import { AuthForm } from "./components/auth/AuthForm";
-import type { Chat, ChatMessage, ChatSettings, ModelId } from "./types";
+import type { Chat, ChatMessage, ChatSettings } from "./types";
+import type { Message } from "./types/message";
 
 const MOCK_CHATS: Chat[] = [
   {
@@ -96,39 +97,24 @@ function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [theme, setTheme] = useState<Theme>("dark");
   const [chats] = useState<Chat[]>(MOCK_CHATS);
-  const [messages, setMessages] = useState<ChatMessage[]>(MOCK_MESSAGES);
   const [selectedChatId, setSelectedChatId] = useState<string>("1");
   const [settings, setSettings] = useState<ChatSettings>(DEFAULT_SETTINGS);
-  const [isAssistantTyping, setIsAssistantTyping] = useState<boolean>(true);
 
   const currentChat = useMemo(
     () => chats.find((chat) => chat.id === selectedChatId) ?? chats[0],
     [chats, selectedChatId]
   );
 
-  const currentMessages = useMemo(
-    () => messages.filter((m) => m.chatId === currentChat.id),
-    [messages, currentChat.id]
+  const initialMessages = useMemo<Message[]>(
+    () =>
+      MOCK_MESSAGES.filter((m) => m.chatId === currentChat.id).map((m) => ({
+        id: m.id,
+        role: m.author,
+        content: m.content,
+        timestamp: m.createdAt
+      })),
+    [currentChat.id]
   );
-
-  const handleSendMessage = (text: string) => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-
-    const newMessage: ChatMessage = {
-      id: `m-${Date.now()}`,
-      chatId: currentChat.id,
-      author: "user",
-      content: trimmed,
-      createdAt: new Date().toLocaleTimeString("ru-RU", {
-        hour: "2-digit",
-        minute: "2-digit"
-      })
-    };
-
-    setMessages((prev) => [...prev, newMessage]);
-    setIsAssistantTyping(true);
-  };
 
   const handleSelectChat = (chatId: string) => {
     setSelectedChatId(chatId);
@@ -156,15 +142,13 @@ function App() {
         <AppLayout
           chats={chats}
           currentChat={currentChat}
-          messages={currentMessages}
+          initialMessages={initialMessages}
           onSelectChat={handleSelectChat}
-          onSendMessage={handleSendMessage}
           onSettingsSave={handleSettingsSave}
           onSettingsReset={handleSettingsReset}
           settings={settings}
           onToggleTheme={handleToggleTheme}
           theme={theme}
-          isAssistantTyping={isAssistantTyping}
         />
       ) : (
         <AuthForm onLogin={handleLogin} />

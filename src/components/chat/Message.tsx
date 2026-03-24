@@ -1,9 +1,9 @@
 import ReactMarkdown from "react-markdown";
-import type { AuthorVariant, ChatMessage } from "../../types";
+import type { Message as ChatMessage, MessageRole } from "../../types/message";
 
 export interface MessageProps {
   message: ChatMessage;
-  variant: AuthorVariant;
+  variant: MessageRole;
 }
 
 export const Message = ({ message, variant }: MessageProps) => {
@@ -32,7 +32,7 @@ export const Message = ({ message, variant }: MessageProps) => {
           <span className="message__author">
             {isUser ? "Вы" : "GigaChat"}
           </span>
-          <span className="message__time">{message.createdAt}</span>
+          <span className="message__time">{message.timestamp}</span>
         </div>
         <div className="message__content">
           <ReactMarkdown>{message.content}</ReactMarkdown>

@@ -1,17 +1,16 @@
 import { useState } from "react";
-import type { Chat, ChatMessage, ChatSettings } from "../../types";
+import type { Chat, ChatSettings } from "../../types";
+import type { Message } from "../../types/message";
 import { Sidebar } from "../sidebar/Sidebar";
 import { ChatWindow } from "../chat/ChatWindow";
 
 export interface AppLayoutProps {
   chats: Chat[];
   currentChat: Chat;
-  messages: ChatMessage[];
+  initialMessages: Message[];
   settings: ChatSettings;
   theme: "light" | "dark";
-  isAssistantTyping: boolean;
   onSelectChat: (chatId: string) => void;
-  onSendMessage: (text: string) => void;
   onSettingsSave: (settings: ChatSettings) => void;
   onSettingsReset: () => void;
   onToggleTheme: () => void;
@@ -20,12 +19,10 @@ export interface AppLayoutProps {
 export const AppLayout = ({
   chats,
   currentChat,
-  messages,
+  initialMessages,
   settings,
   theme,
-  isAssistantTyping,
   onSelectChat,
-  onSendMessage,
   onSettingsSave,
   onSettingsReset,
   onToggleTheme
@@ -76,10 +73,8 @@ export const AppLayout = ({
 
         <ChatWindow
           chat={currentChat}
-          messages={messages}
+          initialMessages={initialMessages}
           settings={settings}
-          isAssistantTyping={isAssistantTyping}
-          onSendMessage={onSendMessage}
         />
       </div>
 
