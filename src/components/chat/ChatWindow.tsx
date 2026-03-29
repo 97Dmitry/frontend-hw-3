@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useChatActions, useChatState } from "../../app/providers/ChatProvider";
 import { ErrorMessage } from "../ui/ErrorMessage";
@@ -20,16 +20,11 @@ export const ChatWindow = () => {
     updateSettings
   } = useChatActions();
   const navigate = useNavigate();
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const currentChat = chats.find((chat) => chat.id === activeChatId) ?? null;
   const currentMessages = currentChat
     ? messagesByChatId[currentChat.id] ?? []
     : [];
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [currentMessages, isLoading]);
 
   const handleSend = async (content: string) => {
     clearError();
@@ -77,12 +72,17 @@ export const ChatWindow = () => {
       <div className="chat-window__body">
         {error && <ErrorMessage>{error}</ErrorMessage>}
 
-        {currentMessages.length === 0 ? (
-          <EmptyState />
-        ) : (
-          <MessageList messages={currentMessages} isLoading={isLoading} />
-        )}
-        <div ref={messagesEndRef} />
+        <div className="chat-window__content">
+          {!currentChat || currentMessages.length === 0 ? (
+            <EmptyState />
+          ) : (
+            <MessageList
+              chatId={currentChat.id}
+              messages={currentMessages}
+              isLoading={isLoading}
+            />
+          )}
+        </div>
       </div>
 
       <div className="chat-window__footer">

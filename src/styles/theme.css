@@ -604,14 +604,18 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   padding: 16px 18px 8px;
   background: var(--color-bg);
 }
 
 [data-theme="light"] .chat-window__body {
   background: #f3f4f6;
+}
+
+.chat-window__content {
+  flex: 1;
+  min-height: 0;
 }
 
 .chat-window__footer {
@@ -621,9 +625,12 @@ body {
 }
 
 .message-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+
+.message-list__item {
+  padding-bottom: 10px;
 }
 
 .message-list__typing {
