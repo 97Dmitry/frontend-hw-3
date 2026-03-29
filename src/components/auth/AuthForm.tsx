@@ -1,18 +1,17 @@
-import { FormEvent, useState } from "react";
+import { useState, type ChangeEvent, type SyntheticEvent } from "react";
+import type { GigaChatScope } from "../../types";
 import { ErrorMessage } from "../ui/ErrorMessage";
 
-type Scope = "GIGACHAT_API_PERS" | "GIGACHAT_API_B2B" | "GIGACHAT_API_CORP";
-
 export interface AuthFormProps {
-  onLogin: () => void;
+  onLogin: (authorizationKey: string, scope: GigaChatScope) => void;
 }
 
 export const AuthForm = ({ onLogin }: AuthFormProps) => {
   const [credentials, setCredentials] = useState("");
-  const [scope, setScope] = useState<Scope>("GIGACHAT_API_PERS");
+  const [scope, setScope] = useState<GigaChatScope>("GIGACHAT_API_PERS");
   const [error, setError] = useState("");
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!credentials.trim()) {
       setError("Введите Base64‑credentials.");
@@ -20,7 +19,15 @@ export const AuthForm = ({ onLogin }: AuthFormProps) => {
     }
 
     setError("");
-    onLogin();
+    onLogin(credentials, scope);
+  };
+
+  const handleCredentialsChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setCredentials(event.target.value);
+  };
+
+  const handleScopeChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setScope(event.target.value as GigaChatScope);
   };
 
   return (
@@ -43,7 +50,12 @@ export const AuthForm = ({ onLogin }: AuthFormProps) => {
             className="auth-form__input"
             placeholder="dXNlcjpwYXNzd29yZA=="
             value={credentials}
-            onChange={(event) => setCredentials(event.target.value)}
+            onChange={handleCredentialsChange}
+            autoComplete="off"
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            data-bwignore="true"
           />
         </label>
         {error && <ErrorMessage>{error}</ErrorMessage>}
@@ -56,7 +68,7 @@ export const AuthForm = ({ onLogin }: AuthFormProps) => {
               name="scope"
               value="GIGACHAT_API_PERS"
               checked={scope === "GIGACHAT_API_PERS"}
-              onChange={() => setScope("GIGACHAT_API_PERS")}
+              onChange={handleScopeChange}
             />
             <span>GIGACHAT_API_PERS</span>
           </label>
@@ -66,7 +78,7 @@ export const AuthForm = ({ onLogin }: AuthFormProps) => {
               name="scope"
               value="GIGACHAT_API_B2B"
               checked={scope === "GIGACHAT_API_B2B"}
-              onChange={() => setScope("GIGACHAT_API_B2B")}
+              onChange={handleScopeChange}
             />
             <span>GIGACHAT_API_B2B</span>
           </label>
@@ -76,7 +88,7 @@ export const AuthForm = ({ onLogin }: AuthFormProps) => {
               name="scope"
               value="GIGACHAT_API_CORP"
               checked={scope === "GIGACHAT_API_CORP"}
-              onChange={() => setScope("GIGACHAT_API_CORP")}
+              onChange={handleScopeChange}
             />
             <span>GIGACHAT_API_CORP</span>
           </label>

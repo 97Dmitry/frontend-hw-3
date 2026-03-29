@@ -8,7 +8,7 @@ export interface ToggleProps
 export const Toggle = ({ label, ...rest }: ToggleProps) => {
   return (
     <label className="toggle">
-      <input className="toggle__input" type="checkbox" {...rest} />
+      <input className="toggle__input" type="checkbox" role="switch" {...rest} />
       <span className="toggle__track">
         <span className="toggle__thumb" />
       </span>

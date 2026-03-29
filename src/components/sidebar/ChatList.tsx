@@ -3,15 +3,23 @@ import { ChatItem } from "./ChatItem";
 
 export interface ChatListProps {
   chats: Chat[];
-  activeChatId: string;
+  activeChatId: string | null;
+  onDeleteChat: (chatId: string) => void;
+  onRenameChat: (chatId: string, title: string) => void;
   onSelectChat: (chatId: string) => void;
 }
 
-export const ChatList = ({ chats, activeChatId, onSelectChat }: ChatListProps) => {
+export const ChatList = ({
+  chats,
+  activeChatId,
+  onDeleteChat,
+  onRenameChat,
+  onSelectChat
+}: ChatListProps) => {
   if (!chats.length) {
     return (
       <div className="chat-list chat-list--empty">
-        Нет чатов. Создайте новый диалог.
+        Ничего не найдено. Создайте новый чат или измените запрос.
       </div>
     );
   }
@@ -23,10 +31,11 @@ export const ChatList = ({ chats, activeChatId, onSelectChat }: ChatListProps) =
           key={chat.id}
           chat={chat}
           isActive={chat.id === activeChatId}
-          onClick={() => onSelectChat(chat.id)}
+          onDelete={() => onDeleteChat(chat.id)}
+          onRename={(title) => onRenameChat(chat.id, title)}
+          onSelect={() => onSelectChat(chat.id)}
         />
       ))}
     </div>
   );
 };
-

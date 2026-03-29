@@ -1,47 +1,33 @@
-import { useState } from "react";
-import type { Chat, ChatSettings } from "../../types";
-import type { Message } from "../../types/message";
-import { Sidebar } from "../sidebar/Sidebar";
+import { useState, type MouseEvent } from "react";
 import { ChatWindow } from "../chat/ChatWindow";
+import { Sidebar } from "../sidebar/Sidebar";
+import { Toggle } from "../ui/Toggle";
+import type { Theme } from "../../types";
 
 export interface AppLayoutProps {
-  chats: Chat[];
-  currentChat: Chat;
-  initialMessages: Message[];
-  settings: ChatSettings;
-  theme: "light" | "dark";
-  onSelectChat: (chatId: string) => void;
-  onSettingsSave: (settings: ChatSettings) => void;
-  onSettingsReset: () => void;
+  theme: Theme;
   onToggleTheme: () => void;
 }
 
-export const AppLayout = ({
-  chats,
-  currentChat,
-  initialMessages,
-  settings,
-  theme,
-  onSelectChat,
-  onSettingsSave,
-  onSettingsReset,
-  onToggleTheme
-}: AppLayoutProps) => {
+export const AppLayout = ({ theme, onToggleTheme }: AppLayoutProps) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  const handleChatClick = (id: string) => {
-    onSelectChat(id);
+  const handleCloseSidebar = () => {
     setIsSidebarOpen(false);
+  };
+
+  const handleOpenSidebar = () => {
+    setIsSidebarOpen(true);
+  };
+
+  const handleSidebarSheetClick = (event: MouseEvent<HTMLDivElement>) => {
+    event.stopPropagation();
   };
 
   return (
     <div className="app-layout">
       <div className="app-layout__sidebar-desktop">
-        <Sidebar
-          chats={chats}
-          activeChatId={currentChat.id}
-          onSelectChat={handleChatClick}
-        />
+        <Sidebar onNavigate={handleCloseSidebar} />
       </div>
 
       <div className="app-layout__main">
@@ -50,7 +36,7 @@ export const AppLayout = ({
             className="app-layout__burger"
             type="button"
             aria-label="Открыть список чатов"
-            onClick={() => setIsSidebarOpen(true)}
+            onClick={handleOpenSidebar}
           >
             <span />
             <span />
@@ -59,43 +45,32 @@ export const AppLayout = ({
           <div className="app-layout__title">
             <span className="app-layout__logo">GigaChat</span>
             <span className="app-layout__subtitle">
-              Статичная оболочка чат-приложения
+              Глобальный стор, роутинг и реальный API
             </span>
           </div>
-          <button
-            type="button"
-            className="app-layout__theme-toggle"
-            onClick={onToggleTheme}
-          >
-            {theme === "dark" ? "Светлая тема" : "Тёмная тема"}
-          </button>
+          <div className="app-layout__theme-toggle">
+            <Toggle
+              checked={theme === "light"}
+              onChange={onToggleTheme}
+              label={theme === "light" ? "Светлая" : "Тёмная"}
+              aria-label="Переключить тему"
+            />
+          </div>
         </header>
 
-        <ChatWindow
-          chat={currentChat}
-          initialMessages={initialMessages}
-          settings={settings}
-        />
+        <ChatWindow />
       </div>
 
       {isSidebarOpen && (
-        <div
-          className="app-layout__sidebar-overlay"
-          onClick={() => setIsSidebarOpen(false)}
-        >
+        <div className="app-layout__sidebar-overlay" onClick={handleCloseSidebar}>
           <div
             className="app-layout__sidebar-sheet"
-            onClick={(event) => event.stopPropagation()}
+            onClick={handleSidebarSheetClick}
           >
-            <Sidebar
-              chats={chats}
-              activeChatId={currentChat.id}
-              onSelectChat={handleChatClick}
-            />
+            <Sidebar onNavigate={handleCloseSidebar} />
           </div>
         </div>
       )}
     </div>
   );
 };
-

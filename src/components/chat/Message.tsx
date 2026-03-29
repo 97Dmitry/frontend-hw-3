@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import type { Message as ChatMessage, MessageRole } from "../../types/message";
+import { hljs } from "../../utils/highlight";
 
 export interface MessageProps {
   message: ChatMessage;
@@ -7,11 +9,49 @@ export interface MessageProps {
 }
 
 export const Message = ({ message, variant }: MessageProps) => {
+  const [isCopied, setIsCopied] = useState(false);
+  const copyResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const isUser = variant === "user";
+  const isAssistant = variant === "assistant";
+
+  useEffect(() => {
+    return () => {
+      if (copyResetTimeoutRef.current) {
+        clearTimeout(copyResetTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (message.status === "streaming") {
+      return;
+    }
+
+    const codeBlocks = contentRef.current?.querySelectorAll("pre code");
+    codeBlocks?.forEach((block) => {
+      const element = block as HTMLElement & { dataset: DOMStringMap };
+      if (element.dataset.highlighted === "yes") {
+        return;
+      }
+
+      hljs.highlightElement(element);
+    });
+  }, [message.content, message.status]);
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(message.content);
+      setIsCopied(true);
+
+      if (copyResetTimeoutRef.current) {
+        clearTimeout(copyResetTimeoutRef.current);
+      }
+
+      copyResetTimeoutRef.current = setTimeout(() => {
+        setIsCopied(false);
+        copyResetTimeoutRef.current = null;
+      }, 2000);
     } catch {
       // no-op: clipboard may be unavailable
     }
@@ -22,7 +62,7 @@ export const Message = ({ message, variant }: MessageProps) => {
       className={`message message--${variant}`}
       aria-label={isUser ? "Сообщение пользователя" : "Сообщение ассистента"}
     >
-      {!isUser && (
+      {isAssistant && (
         <div className="message__avatar" aria-hidden="true">
           G
         </div>
@@ -34,16 +74,19 @@ export const Message = ({ message, variant }: MessageProps) => {
           </span>
           <span className="message__time">{message.timestamp}</span>
         </div>
-        <div className="message__content">
+        <div className="message__content" ref={contentRef}>
           <ReactMarkdown>{message.content}</ReactMarkdown>
         </div>
-        <button
-          type="button"
-          className="message__copy"
-          onClick={handleCopy}
-        >
-          Копировать
-        </button>
+        {isAssistant && (
+          <button
+            type="button"
+            className={`message__copy${isCopied ? " message__copy--copied" : ""}`}
+            onClick={handleCopy}
+            aria-label={isCopied ? "Сообщение скопировано" : "Копировать сообщение"}
+          >
+            {isCopied ? "Скопировано" : "Копировать"}
+          </button>
+        )}
       </div>
     </div>
   );
