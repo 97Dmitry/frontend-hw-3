@@ -10,7 +10,7 @@
 - **highlight.js** — подсветка синтаксиса кода
 - **react-virtuoso** — виртуализация списка сообщений
 - Context API + useReducer (state management)
-- localStorage (персистентность)
+- localStorage (персистентность чатов) + IndexedDB (персистентность изображений)
 
 ## Функциональность
 
@@ -30,7 +30,7 @@
 - Переключение между чатами без потери данных
 - Редактирование названия и удаление чата с подтверждением
 - Поиск по названию и содержимому чатов
-- Сохранение истории в **localStorage**
+- Сохранение истории в **localStorage**, изображений в **IndexedDB**
 
 ### Работа с GigaChat API
 - SSE Streaming (`stream: true`) для постепенного отображения ответа
@@ -116,5 +116,6 @@ src/
 ├── types.ts                  # Остальные типы (Chat, Settings, Actions)
 └── utils/
     ├── storage.ts            # localStorage helpers
+    ├── imageDb.ts            # IndexedDB для хранения изображений
     └── highlight.ts          # highlight.js setup
 ```
