@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useChatActions, useChatState } from "../../app/providers/ChatProvider";
 import { ErrorMessage } from "../ui/ErrorMessage";
 import { EmptyState } from "./EmptyState";
-import { InputArea } from "./InputArea";
+import { InputArea, type ImageAttachment } from "./InputArea";
 import { MessageList } from "./MessageList";
 import { SettingsPanel } from "../settings/SettingsPanel";
 
@@ -26,7 +26,7 @@ export const ChatWindow = () => {
     ? messagesByChatId[currentChat.id] ?? []
     : [];
 
-  const handleSend = async (content: string) => {
+  const handleSend = async (content: string, attachment?: ImageAttachment) => {
     clearError();
 
     const chatId = currentChat?.id ?? createChat();
@@ -34,7 +34,7 @@ export const ChatWindow = () => {
       navigate(`/chat/${chatId}`);
     }
 
-    await sendMessage(chatId, content);
+    await sendMessage(chatId, content, attachment);
   };
 
   const handleStop = () => {

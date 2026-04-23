@@ -10,8 +10,12 @@ import {
 import {
   createChatCompletion,
   requestAccessToken,
-  streamChatCompletion
+  streamChatCompletion,
+  uploadFile,
+  type RequestMessage
 } from "../../api/gigachat";
+import type { ImageAttachment } from "../../types";
+import { deleteImages, loadImages } from "../../utils/imageDb";
 import {
   CHAT_ACTION_TYPES,
   type Chat,
@@ -59,7 +63,7 @@ interface ChatActions {
   renameChat: (chatId: string, title: string) => void;
   resetSettings: () => void;
   selectChat: (chatId: string | null) => void;
-  sendMessage: (chatId: string, content: string) => Promise<void>;
+  sendMessage: (chatId: string, content: string, attachment?: ImageAttachment) => Promise<void>;
   stopGeneration: () => void;
   updateSettings: (settings: ChatSettings) => void;
 }
@@ -247,6 +251,33 @@ const chatReducer = (state: ChatState, action: ChatAction): ChatState => {
         messagesByChatId: action.payload.messagesByChatId,
         activeChatId,
         settings: action.payload.settings
+      };
+    }
+
+    case CHAT_ACTION_TYPES.hydrateImages: {
+      const nextMessagesByChatId = { ...state.messagesByChatId };
+      for (const [chatId, messages] of Object.entries(nextMessagesByChatId)) {
+        nextMessagesByChatId[chatId] = messages.map((msg) =>
+          action.payload[msg.id]
+            ? { ...msg, imageDataUrl: action.payload[msg.id] }
+            : msg
+        );
+      }
+      return { ...state, messagesByChatId: nextMessagesByChatId };
+    }
+
+    case CHAT_ACTION_TYPES.setMessageAttachments: {
+      const messages = state.messagesByChatId[action.payload.chatId] ?? [];
+      return {
+        ...state,
+        messagesByChatId: {
+          ...state.messagesByChatId,
+          [action.payload.chatId]: messages.map((msg) =>
+            msg.id === action.payload.messageId
+              ? { ...msg, attachments: action.payload.attachments }
+              : msg
+          )
+        }
       };
     }
 
@@ -463,8 +494,8 @@ const chatReducer = (state: ChatState, action: ChatAction): ChatState => {
 const buildRequestMessages = (
   messages: Message[],
   settings: ChatSettings
-): Array<Pick<Message, "role" | "content">> => {
-  const requestMessages: Array<Pick<Message, "role" | "content">> = [];
+): RequestMessage[] => {
+  const requestMessages: RequestMessage[] = [];
 
   if (normalizeText(settings.systemPrompt)) {
     requestMessages.push({
@@ -474,12 +505,16 @@ const buildRequestMessages = (
   }
 
   for (const message of messages) {
-    if (!normalizeText(message.content)) continue;
+    if (!normalizeText(message.content) && !message.attachments?.length) continue;
 
-    requestMessages.push({
+    const reqMsg: RequestMessage = {
       role: message.role,
       content: message.content
-    });
+    };
+    if (message.attachments?.length) {
+      reqMsg.attachments = message.attachments;
+    }
+    requestMessages.push(reqMsg);
   }
 
   return requestMessages;
@@ -493,6 +528,25 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  useEffect(() => {
+    const messageIds = Object.values(stateRef.current.messagesByChatId)
+      .flat()
+      .filter((msg) => msg.attachments?.length)
+      .map((msg) => msg.id);
+
+    if (messageIds.length === 0) return;
+
+    loadImages(messageIds)
+      .then((images) => {
+        if (Object.keys(images).length > 0) {
+          dispatch({ type: CHAT_ACTION_TYPES.hydrateImages, payload: images });
+        }
+      })
+      .catch(() => {
+        // IndexedDB недоступен (приватный режим) — изображения не восстановятся
+      });
+  }, []); // stateRef стабилен, deps не нужны
 
   useEffect(() => {
     saveChatState({
@@ -542,6 +596,11 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
           abortControllerRef.current?.abort();
         }
 
+        const imageMessageIds = (stateRef.current.messagesByChatId[chatId] ?? [])
+          .filter((msg) => msg.attachments?.length)
+          .map((msg) => msg.id);
+        void deleteImages(imageMessageIds);
+
         dispatch({
           type: CHAT_ACTION_TYPES.deleteChat,
           payload: { chatId }
@@ -572,9 +631,10 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         dispatch({ type: CHAT_ACTION_TYPES.setActiveChat, payload: chatId });
       },
 
-      sendMessage: async (chatId, content) => {
+      sendMessage: async (chatId, content, attachment) => {
         const trimmedContent = normalizeText(content);
-        if (!trimmedContent || stateRef.current.isLoading) return;
+        if (!trimmedContent && !attachment) return;
+        if (stateRef.current.isLoading) return;
 
         const currentState = stateRef.current;
         const currentChat = currentState.chats.find((chat) => chat.id === chatId);
@@ -590,12 +650,13 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
         }
 
         const nowIso = new Date().toISOString();
-        const userMessage: Message = {
+        let userMessage: Message = {
           id: crypto.randomUUID(),
           role: "user",
           content: trimmedContent,
           timestamp: formatMessageTime(nowIso),
-          status: "done"
+          status: "done",
+          ...(attachment ? { imageDataUrl: attachment.dataUrl } : {})
         };
         const assistantMessageId = crypto.randomUUID();
         const assistantPlaceholder: Message = {
@@ -606,10 +667,11 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
           status: "streaming"
         };
         const existingMessages = currentState.messagesByChatId[chatId] ?? [];
+        const titleSource = trimmedContent || (attachment ? "Изображение" : "");
         const autoTitle =
           currentChat.titleSource === "auto" &&
           existingMessages.length === 0
-            ? generateChatTitle(trimmedContent, currentState.chats.length)
+            ? generateChatTitle(titleSource, currentState.chats.length)
             : undefined;
 
         dispatch({ type: CHAT_ACTION_TYPES.setError, payload: null });
@@ -631,11 +693,6 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
             updatedAt: nowIso
           }
         });
-
-        const requestMessages = buildRequestMessages(
-          [...existingMessages, userMessage],
-          currentState.settings
-        );
 
         const controller = new AbortController();
         abortControllerRef.current = controller;
@@ -669,6 +726,20 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
 
         try {
           const accessToken = await ensureAccessToken();
+
+          if (attachment) {
+            const fileId = await uploadFile(accessToken, attachment.file, controller.signal);
+            dispatch({
+              type: CHAT_ACTION_TYPES.setMessageAttachments,
+              payload: { chatId, messageId: userMessage.id, attachments: [fileId] }
+            });
+            userMessage = { ...userMessage, attachments: [fileId] };
+          }
+
+          const requestMessages = buildRequestMessages(
+            [...existingMessages, userMessage],
+            currentState.settings
+          );
 
           try {
             await streamChatCompletion({

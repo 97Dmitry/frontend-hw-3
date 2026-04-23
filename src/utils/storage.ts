@@ -1,5 +1,6 @@
 import type { Chat, ChatSettings, Theme } from "../types";
 import type { Message } from "../types/message";
+import { saveImages } from "./imageDb";
 
 const CHAT_STORAGE_KEY = "gigachat-chat-state:v2";
 const THEME_STORAGE_KEY = "gigachat-theme:v1";
@@ -37,8 +38,28 @@ export const loadChatState = (): PersistedChatState | null => {
   }
 };
 
-export const saveChatState = (state: PersistedChatState) => {
-  window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(state));
+export const saveChatState = (state: PersistedChatState): void => {
+  const imageEntries: Array<[string, string]> = [];
+  const strippedMessagesByChatId: Record<string, Message[]> = {};
+
+  for (const [chatId, messages] of Object.entries(state.messagesByChatId)) {
+    strippedMessagesByChatId[chatId] = messages.map((msg) => {
+      if (msg.imageDataUrl) {
+        imageEntries.push([msg.id, msg.imageDataUrl]);
+        return { ...msg, imageDataUrl: undefined };
+      }
+      return msg;
+    });
+  }
+
+  window.localStorage.setItem(
+    CHAT_STORAGE_KEY,
+    JSON.stringify({ ...state, messagesByChatId: strippedMessagesByChatId })
+  );
+
+  void saveImages(imageEntries).catch(() => {
+    // IndexedDB недоступен — изображения не переживут перезагрузку
+  });
 };
 
 export const loadTheme = (): Theme => {

@@ -6,4 +6,6 @@ export interface Message {
   content: string;
   timestamp: string;
   status?: "streaming" | "done";
+  attachments?: string[];
+  imageDataUrl?: string;
 }

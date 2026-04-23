@@ -75,7 +75,14 @@ export const Message = ({ message, variant }: MessageProps) => {
           <span className="message__time">{message.timestamp}</span>
         </div>
         <div className="message__content" ref={contentRef}>
-          <ReactMarkdown>{message.content}</ReactMarkdown>
+          {message.imageDataUrl && (
+            <img
+              className="message__image"
+              src={message.imageDataUrl}
+              alt="Прикреплённое изображение"
+            />
+          )}
+          {message.content && <ReactMarkdown>{message.content}</ReactMarkdown>}
         </div>
         {isAssistant && (
           <button

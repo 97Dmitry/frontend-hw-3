@@ -1,6 +1,11 @@
 import type { Message } from "./types/message";
 
 export type ChatTitleSource = "auto" | "manual";
+
+export interface ImageAttachment {
+  file: File;
+  dataUrl: string;
+}
 export type Theme = "light" | "dark";
 export type GigaChatScope =
   | "GIGACHAT_API_PERS"
@@ -45,6 +50,8 @@ export interface ChatState {
 
 export const CHAT_ACTION_TYPES = {
   hydrateState: "HYDRATE_STATE",
+  hydrateImages: "HYDRATE_IMAGES",
+  setMessageAttachments: "SET_MESSAGE_ATTACHMENTS",
   setActiveChat: "SET_ACTIVE_CHAT",
   createChat: "CREATE_CHAT",
   renameChat: "RENAME_CHAT",
@@ -63,6 +70,8 @@ export const CHAT_ACTION_TYPES = {
 
 export type ChatAction =
   | { type: typeof CHAT_ACTION_TYPES.hydrateState; payload: Pick<ChatState, "chats" | "messagesByChatId" | "activeChatId" | "settings"> }
+  | { type: typeof CHAT_ACTION_TYPES.hydrateImages; payload: Record<string, string> }
+  | { type: typeof CHAT_ACTION_TYPES.setMessageAttachments; payload: { chatId: string; messageId: string; attachments: string[] } }
   | { type: typeof CHAT_ACTION_TYPES.setActiveChat; payload: string | null }
   | { type: typeof CHAT_ACTION_TYPES.createChat; payload: Chat }
   | { type: typeof CHAT_ACTION_TYPES.renameChat; payload: { chatId: string; title: string } }

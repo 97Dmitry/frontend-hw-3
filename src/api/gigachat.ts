@@ -18,9 +18,11 @@ export interface AccessTokenResponse {
   tokenExpiresAt: number;
 }
 
+export type RequestMessage = Pick<Message, "role" | "content"> & { attachments?: string[] };
+
 export interface CompletionRequestParams {
   accessToken: string;
-  messages: Array<Pick<Message, "role" | "content">>;
+  messages: RequestMessage[];
   settings: ChatSettings;
   signal?: AbortSignal;
 }
@@ -71,18 +73,55 @@ const extractAssistantContent = (payload: GigaChatCompletionResponse) =>
   "";
 
 const createCompletionBody = (
-  messages: Array<Pick<Message, "role" | "content">>,
+  messages: RequestMessage[],
   settings: ChatSettings,
   stream: boolean
 ) =>
   JSON.stringify({
     model: settings.model,
-    messages,
+    messages: messages.map(({ role, content, attachments }) => {
+      const msg: Record<string, unknown> = { role, content };
+      if (attachments && attachments.length > 0) {
+        msg.attachments = attachments;
+      }
+      return msg;
+    }),
     temperature: settings.temperature,
     top_p: settings.topP,
     max_tokens: settings.maxTokens,
     stream
   });
+
+export const uploadFile = async (
+  accessToken: string,
+  file: File,
+  signal?: AbortSignal
+): Promise<string> => {
+  const body = new FormData();
+  body.append("file", file, file.name);
+  body.append("purpose", "general");
+
+  const response = await fetch(`${API_BASE_URL}/api/v1/files`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: "application/json"
+    },
+    body,
+    signal
+  });
+
+  if (!response.ok) {
+    throw new Error(await getErrorMessage(response));
+  }
+
+  const payload = (await response.json()) as { id?: string };
+  if (!payload.id) {
+    throw new Error("GigaChat не вернул ID загруженного файла.");
+  }
+
+  return payload.id;
+};
 
 export const requestAccessToken = async ({
   authorizationKey,
